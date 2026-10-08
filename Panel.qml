@@ -291,11 +291,13 @@ Panel {
   function notify(summary, body) {
     if (root.liveReminders >= root.maxLiveReminders) return
     var process = reminder.createObject(root, {
-      // "--" first, and the body escaped: the title and place come from
-      // whoever sent the invitation or published the calendar.
-      command: ["notify-send", "--app-name=Calendar", "--icon=office-calendar",
-                "--action=default=Open", "--", String(summary),
-                root.markupSafe(body)]
+      // Through Olook, the text on its stdin: a command line is readable by
+      // every account on this machine while the reminder waits, and what
+      // you have on and where is not theirs to read. The body is escaped:
+      // the title and place come from whoever sent the invitation.
+      command: [root.cliPath, "notify"],
+      payload: JSON.stringify({ app: "Calendar", icon: "office-calendar",
+                                summary: String(summary), body: root.markupSafe(body) })
     })
     if (!process) return
     root.liveReminders += 1
@@ -307,7 +309,13 @@ Panel {
 
     Process {
       id: reminderProc
+      property string payload: ""
       running: false
+      stdinEnabled: true
+      onStarted: {
+        reminderProc.write(reminderProc.payload)
+        reminderProc.stdinEnabled = false
+      }
       // notify-send stays alive until the notification is answered and
       // prints the action that answered it, which is the only way to learn
       // it was clicked.
@@ -316,7 +324,21 @@ Panel {
           if (String(line).trim() !== "") root.openCalendar()
         }
       }
-      onExited: {
+      onExited: function (exitCode) {
+        // 2: an Olook from before `olook notify`. Say only that something
+        // is coming up -- never the appointment itself on a command line.
+        if (exitCode === 2 && reminderProc.command[0] !== "notify-send") {
+          var fallback = reminder.createObject(root, {
+            command: ["notify-send", "--app-name=Calendar", "--icon=office-calendar",
+                      "--action=default=Open", "--", "Calendar",
+                      "An appointment is coming up"]
+          })
+          if (fallback) {
+            root.liveReminders += 1
+            fallback.stdinEnabled = false
+            fallback.running = true
+          }
+        }
         root.liveReminders = Math.max(0, root.liveReminders - 1)
         Qt.callLater(function () { reminderProc.destroy() })
       }
@@ -513,31 +535,19 @@ Panel {
   }
 
   // An appointment opens in a window of its own, the way the mail widget
-  // opens a message -- not the whole client. Everything the window shows is
-  // already here, so it travels with the request rather than being looked up
-  // again at the other end. With no appointment, the calendar itself opens.
+  // opens a message -- not the whole client. With no appointment, the
+  // calendar itself opens.
   function openCalendar(event) {
     root.close()
     var target = { "view": "calendar" }
-    if (event) {
-      target = {
-        "popout": true,
-        "event": {
-          "uid": String(event.uid || ""),
-          "day": String(event.day || ""),
-          "summary": String(event.summary || ""),
-          "location": String(event.location || ""),
-          "description": String(event.description || ""),
-          "organiser": String(event.organiser || ""),
-          "calendarName": String(event.calendarName || ""),
-          "colour": String(event.colour || ""),
-          "start": Number(event.start || 0),
-          "end": Number(event.end || 0),
-          "allDay": event.allDay === true,
-          "recurring": event.recurring === true
-        }
-      }
-    }
+    // Only which appointment, never what is in it: the command line below is
+    // readable by every account on this machine (/proc), so the title,
+    // place and notes are looked up by Olook from its own cache. An Olook
+    // older than 1.2.7 ignores "popout" here and opens its calendar on the
+    // appointment instead.
+    if (event)
+      target = { "view": "calendar", "popout": true,
+                 "day": String(event.day || ""), "eventUid": String(event.uid || "") }
     // Through the shell's own command rather than bar.shell.summon. A
     // plugin's shell handle is scoped to that plugin: the call is there and
     // takes the arguments, and summoning somebody else's overlay with it

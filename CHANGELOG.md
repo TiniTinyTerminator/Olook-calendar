@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.7
+
+**Security** (needs Olook 1.2.7)
+- Opening an appointment names it by uid and day; Olook reads the rest from
+  its own cache. Its title, place, notes and organiser used to travel on the
+  `omarchy-shell` command line, readable by every account on the machine.
+- Reminders go through `olook notify`, which takes their text on stdin,
+  instead of notify-send's command line. With an older Olook a reminder only
+  says that an appointment is coming up.
+
 ## 1.0.6
 
 - The agenda's default length is seven days everywhere; the settings form
