@@ -285,10 +285,11 @@ Panel {
     var when = minutes === 1 ? "in a minute" : "in " + minutes + " minutes"
     var where = String(event.location || "")
     root.notify(String(event.summary || "Appointment"),
-                root.clockOf(event) + " — " + when + (where !== "" ? "\n" + where : ""))
+                root.clockOf(event) + " — " + when + (where !== "" ? "\n" + where : ""),
+                event)
   }
 
-  function notify(summary, body) {
+  function notify(summary, body, event) {
     if (root.liveReminders >= root.maxLiveReminders) return
     var process = reminder.createObject(root, {
       // Through Olook, the text on its stdin: a command line is readable by
@@ -296,6 +297,7 @@ Panel {
       // you have on and where is not theirs to read. The body is escaped:
       // the title and place come from whoever sent the invitation.
       command: [root.cliPath, "notify"],
+      event: event || null,
       payload: JSON.stringify({ app: "Calendar", icon: "office-calendar",
                                 summary: String(summary), body: root.markupSafe(body) })
     })
@@ -310,6 +312,8 @@ Panel {
     Process {
       id: reminderProc
       property string payload: ""
+      // The appointment a click opens, in a window of its own.
+      property var event: null
       running: false
       stdinEnabled: true
       onStarted: {
@@ -321,7 +325,7 @@ Panel {
       // it was clicked.
       stdout: SplitParser {
         onRead: function (line) {
-          if (String(line).trim() !== "") root.openCalendar()
+          if (String(line).trim() !== "") root.openCalendar(reminderProc.event)
         }
       }
       onExited: function (exitCode) {
