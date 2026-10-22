@@ -30,6 +30,7 @@ Panel {
 
   readonly property string clockFormat: String(setting("format", "dddd HH:mm"))
   readonly property bool showNext: setting("showNextInBar", false) === true
+  readonly property bool reminderDetails: setting("reminderDetails", false) === true
   readonly property int daysAhead: {
     var value = parseInt(String(setting("daysAhead", 7)), 10)
     return isFinite(value) ? Math.max(1, Math.min(7, value)) : 7
@@ -276,7 +277,8 @@ Panel {
     var minutes = Math.max(1, Math.round((Number(first.start) - now) / 60))
     var others = events.length - 1
     root.notify(events.length + " appointments starting soon",
-                String(first.summary || "Appointment") + " — " + root.clockOf(first)
+                (root.reminderDetails ? String(first.summary || "Appointment") + " — " : "First ")
+                + root.clockOf(first)
                 + (minutes === 1 ? ", in a minute" : ", in " + minutes + " minutes")
                 + "\nand " + others + (others === 1 ? " more" : " more"))
   }
@@ -284,6 +286,13 @@ Panel {
   function announce(event, minutes) {
     var when = minutes === 1 ? "in a minute" : "in " + minutes + " minutes"
     var where = String(event.location || "")
+    // Without details, only the time: Omarchy's notification service passes
+    // the text to a short-lived process other accounts could read (see the
+    // setting in manifest.json). The appointment opens on a click either way.
+    if (!root.reminderDetails) {
+      root.notify("Appointment at " + root.clockOf(event), when, event)
+      return
+    }
     root.notify(String(event.summary || "Appointment"),
                 root.clockOf(event) + " — " + when + (where !== "" ? "\n" + where : ""),
                 event)
@@ -344,7 +353,7 @@ Panel {
           }
         }
         root.liveReminders = Math.max(0, root.liveReminders - 1)
-        Qt.callLater(function () { reminderProc.destroy() })
+        Qt.callLater(function (gone) { if (gone) gone.destroy() }, reminderProc)
       }
 
       // An unanswered reminder lets go after a while: the popup stays with
@@ -473,13 +482,13 @@ Panel {
         if (root.olookMissing) {
           root.trouble = ""
           root.events = []
-          Qt.callLater(function () { proc.destroy() })
+          Qt.callLater(function (gone) { if (gone) gone.destroy() }, proc)
           return
         }
         // 124: timeout ended the engine; 137: it had to be killed as well.
         if (proc.timedOut || exitCode === 124 || exitCode === 137) {
           root.trouble = "The calendar took too long to answer; trying again later."
-          Qt.callLater(function () { proc.destroy() })
+          Qt.callLater(function (gone) { if (gone) gone.destroy() }, proc)
           return
         }
         var text = String(procOut.text || "")
@@ -487,7 +496,7 @@ Panel {
         // did not fit, and is not parsed.
         if (text.length > root.maxAnswerBytes / 4 && root.utf8Length(text) > root.maxAnswerBytes) {
           root.trouble = "The calendar answered with more than this widget reads."
-          Qt.callLater(function () { proc.destroy() })
+          Qt.callLater(function (gone) { if (gone) gone.destroy() }, proc)
           return
         }
         // An Olook from before --max-events: ask again the old way.
@@ -503,7 +512,7 @@ Panel {
           // One line of the engine's complaint, not all of it.
           root.trouble = String(procErr.text || "").trim().split("\n")[0].slice(0, 200)
             || "Olook did not answer with a calendar."
-          Qt.callLater(function () { proc.destroy() })
+          Qt.callLater(function (gone) { if (gone) gone.destroy() }, proc)
           return
         }
         if (!payload || payload.ok === false) {
@@ -513,7 +522,7 @@ Panel {
           root.trouble = ""
           root.events = payload.events || []
         }
-        Qt.callLater(function () { proc.destroy() })
+        Qt.callLater(function (gone) { if (gone) gone.destroy() }, proc)
       }
     }
   }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.8
+
+**Security**
+- Reminders give only the time ("Appointment at 14:30 — in 15 minutes")
+  unless you choose otherwise (Settings → Calendar → Show the title and
+  place in reminders): Omarchy's notification service currently passes every
+  notification's text to a short-lived process other accounts could read.
+
+**Fixed**
+- Clicking a reminder opens that appointment in a window of its own, not
+  the whole calendar.
+- "Cannot call method 'destroy' of null" after a reminder or a read ended.
+
 ## 1.0.7
 
 **Security** (needs Olook 1.2.7)

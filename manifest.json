@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ttt.olook-calendar",
   "name": "Olook Calendar",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "author": "TiniTinyTerminator",
   "license": "MIT",
   "description": "The clock and the calendar in one: date and time in the bar, a month marked with the days you have something on, the agenda behind it, and a notification before an appointment starts.",
@@ -31,7 +31,8 @@
       "showNextInBar": false,
       "daysAhead": 7,
       "format": "dddd HH:mm",
-      "remindMinutes": 15
+      "remindMinutes": 15,
+      "reminderDetails": false
     },
     "schema": [
       {
@@ -75,6 +76,13 @@
         "step": 5,
         "defaultValue": 15,
         "description": "0 turns reminders off. All-day entries are never reminded about."
+      },
+      {
+        "key": "reminderDetails",
+        "type": "boolean",
+        "label": "Show the title and place in reminders",
+        "defaultValue": false,
+        "description": "Off: a reminder gives only the time; click it to see the appointment. Omarchy's notification service currently passes every notification's text to a short-lived process, where other accounts on this computer could read it."
       }
     ]
   }
